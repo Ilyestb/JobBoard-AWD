@@ -1,0 +1,10 @@
+**/target/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+!.env.example
