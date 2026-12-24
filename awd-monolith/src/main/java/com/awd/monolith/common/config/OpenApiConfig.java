@@ -15,7 +15,8 @@ import java.util.List;
 public class OpenApiConfig {
 
     @Bean
-    public OpenAPI awdOpenApi(@Value("${server.port:8080}") String port) {
+    public OpenAPI awdOpenApi(
+            @Value("${awd.api.server-url:http://localhost:8080}") String serverUrl) {
         return new OpenAPI()
                 .info(new Info()
                         .title("AWD Recruitment API (monolith)")
@@ -24,7 +25,7 @@ public class OpenApiConfig {
                                 "job management and candidature management in one Spring Boot application " +
                                 "with one MySQL database. Starting point before the migration to microservices.")
                         .contact(new Contact().name("Badia Abouhdid")))
-                .servers(List.of(new Server().url("http://localhost:" + port).description("Local")));
+                .servers(List.of(new Server().url(serverUrl).description("Local")));
     }
 
     // One group per business module: they are the future microservices.

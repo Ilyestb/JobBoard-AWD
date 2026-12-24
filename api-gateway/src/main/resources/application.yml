@@ -1,0 +1,12 @@
+spring:
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Candidat
+        url: /docs/candidat
+      - name: Job
+        url: /docs/job
+      - name: Candidature
+        url: /docs/candidature
+    urls-primary-name: Candidat
