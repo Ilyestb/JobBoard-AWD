@@ -82,6 +82,31 @@ mvn spring-boot:run
 
 Le tableau de bord Eureka est disponible sur http://localhost:8761. Le serveur ne s'enregistre pas lui-même.
 
+### Atelier communication asynchrone RabbitMQ
+RabbitMQ doit être disponible sur `127.0.0.1:5672`. La configuration par défaut utilise
+`guest` / `guest`, comme le service RabbitMQ Windows installé sur la machine. N'utilise qu'un seul
+broker sur ce port à la fois.
+
+Si tu préfères Docker, arrête d'abord le service RabbitMQ Windows, puis lance :
+
+```powershell
+docker run -d --name awd-rabbitmq -p 5672:5672 -p 15672:15672 `
+  -e RABBITMQ_DEFAULT_USER=awd -e RABBITMQ_DEFAULT_PASS=awd-password rabbitmq:management
+```
+
+Pour utiliser ce conteneur, définir ces variables avant de lancer Spring Boot :
+
+```powershell
+$env:SPRING_RABBITMQ_HOST = "127.0.0.1"
+$env:SPRING_RABBITMQ_USERNAME = "awd"
+$env:SPRING_RABBITMQ_PASSWORD = "awd-password"
+```
+
+Lorsqu'un job est créé, le module Job publie `Nouvelle offre disponible : <nom du job>` dans la
+queue durable `jobQueue`. Le listener du module Candidat consomme le message et l'affiche dans la
+console de l'application. Dans ce dépôt, les deux modules sont dans le même monolithe : ce flux
+illustre RabbitMQ, mais ne constitue pas deux microservices déployés séparément.
+
 ### 3. Lancer l'application
 Dans un second terminal, depuis `awd-monolith` :
 

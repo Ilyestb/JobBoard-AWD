@@ -3,16 +3,19 @@ package com.awd.monolith;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.mockito.Mockito.verify;
 
 /** Runs against in-memory H2 (see src/test/resources/application.properties), no MySQL needed. */
 @SpringBootTest
@@ -28,6 +31,9 @@ class AwdMonolithApiIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
 
     // ---------- helpers ----------
 
@@ -71,6 +77,13 @@ class AwdMonolithApiIntegrationTest {
         mvc.perform(get("/api/jobs/" + j))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.category.name").value("Cat Java Dev"));
+    }
+
+    @Test
+    void creatingAJobPublishesItsNotificationToRabbitMq() throws Exception {
+        job("Java Dev", true);
+
+        verify(rabbitTemplate).convertAndSend("jobQueue", "Nouvelle offre disponible : Java Dev");
     }
 
     @Test

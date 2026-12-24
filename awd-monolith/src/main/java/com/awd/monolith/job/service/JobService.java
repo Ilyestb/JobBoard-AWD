@@ -1,13 +1,15 @@
 package com.awd.monolith.job.service;
 
-import com.awd.monolith.job.dto.JobRequest;
-import com.awd.monolith.job.dto.JobResponse;
-import com.awd.monolith.job.entity.Job;
+import com.awd.monolith.common.config.RabbitMQConfig;
 import com.awd.monolith.common.exception.ConflictException;
 import com.awd.monolith.common.exception.ResourceNotFoundException;
 import com.awd.monolith.candidature.repository.ApplicationRepository;
+import com.awd.monolith.job.dto.JobRequest;
+import com.awd.monolith.job.dto.JobResponse;
+import com.awd.monolith.job.entity.Job;
 import com.awd.monolith.job.mapper.JobMapper;
 import com.awd.monolith.job.repository.JobRepository;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,14 +21,16 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final CategoryService categoryService;
+    private final RabbitTemplate rabbitTemplate;
     // Monolith coupling: the job module reads the candidature table directly.
     private final ApplicationRepository applicationRepository;
 
     public JobService(JobRepository jobRepository, CategoryService categoryService,
-                      ApplicationRepository applicationRepository) {
+                      ApplicationRepository applicationRepository, RabbitTemplate rabbitTemplate) {
         this.jobRepository = jobRepository;
         this.categoryService = categoryService;
         this.applicationRepository = applicationRepository;
+        this.rabbitTemplate = rabbitTemplate;
     }
 
     /** Lists jobs, optionally filtered by availability and/or category. */
@@ -46,7 +50,9 @@ public class JobService {
     public JobResponse create(JobRequest request) {
         Job job = new Job();
         JobMapper.updateEntity(job, request, categoryService.getCategory(request.categoryId()));
-        return JobMapper.toResponse(jobRepository.save(job));
+        Job saved = jobRepository.save(job);
+        rabbitTemplate.convertAndSend(RabbitMQConfig.JOB_QUEUE, "Nouvelle offre disponible : " + saved.getName());
+        return JobMapper.toResponse(saved);
     }
 
     public JobResponse update(Long id, JobRequest request) {
