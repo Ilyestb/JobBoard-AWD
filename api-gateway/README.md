@@ -54,6 +54,55 @@ OpenAPI du monolithe. Les routes Swagger de l'atelier sont conservées sous
 `/candidat`, `/jobs` et `/candidature`, mais restent des préfixes vers une seule
 application et ne constituent pas une séparation en microservices.
 
+## Sécurité Keycloak
+
+La Gateway et le monolithe valident les JWT émis par Keycloak. Le monolithe est
+également protégé pour empêcher un accès direct non authentifié sur le port
+8080. Les valeurs par défaut suivent l'atelier : realm `JobBoardKeycloack`,
+client `gateway`, Keycloak sur `http://localhost:8089`.
+
+Dans Keycloak, créer les rôles client `user` et `admin` pour `gateway`, puis
+attribuer `admin` à `ahmed` et `user` à `amine`. Pour tester les utilisateurs
+dans Postman, activer Direct Access Grants; pour obtenir un jeton de service,
+activer l'authentification client et le compte de service. Ne pas partager ni
+committer le secret du client.
+
+Dans chaque terminal PowerShell servant à lancer un service Spring, définir les
+paramètres avant son démarrage :
+
+```powershell
+$env:KEYCLOAK_ISSUER_URI = "http://localhost:8089/realms/JobBoardKeycloack"
+$env:KEYCLOAK_CLIENT_ID = "gateway"
+```
+
+Le JWKS est dérivé de l'issuer par défaut. Si Keycloak est ailleurs, adapter
+`KEYCLOAK_ISSUER_URI`; si son endpoint JWKS est différent, définir également
+`KEYCLOAK_JWK_SET_URI`.
+
+Les appels API sans jeton valide reçoivent `401`. Sur les routes candidat,
+`GET /candidat` et `GET /candidat/{id}` sont accessibles aux rôles `user` et
+`admin`; les autres opérations candidat et les écritures d'adresses sont
+réservées à `admin` (`403` pour un utilisateur authentifié sans le rôle requis).
+Les autres routes API
+nécessitent un jeton valide. Swagger, les documents OpenAPI et les endpoints
+Actuator de santé/information restent publics.
+
+Dans Postman, récupérer un access token au token endpoint du realm, puis
+envoyer `Authorization: Bearer <access_token>` à la Gateway sur le port 8085.
+Le même jeton doit être envoyé si l'API est appelée directement sur le port
+8080.
+Swagger UI affiche le bouton **Authorize** : y coller l'access token pour
+utiliser **Try it out** sur les routes protégées.
+
+Pour les tests de rôles du cours, utiliser un token d'utilisateur :
+`POST http://localhost:8089/realms/JobBoardKeycloack/protocol/openid-connect/token`
+avec `grant_type=password`, `client_id=gateway`, le secret client, le nom
+d'utilisateur et son mot de passe (Direct Access Grants doit être activé).
+Le token Client Credentials n'a pas le rôle `user`/`admin`; il ne peut donc
+pas lire ou modifier les candidats et adresses. Ce flux d'identifiants est
+réservé à la démonstration pédagogique, pas à une application utilisateur en
+production.
+
 Pour tester les routes statiques sur `localhost:8080` sans découverte Eureka,
 arrêter la Gateway puis la démarrer avec le profil `static` :
 

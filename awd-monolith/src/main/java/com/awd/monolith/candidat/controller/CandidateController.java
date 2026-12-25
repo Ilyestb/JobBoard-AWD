@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -30,6 +31,7 @@ public class CandidateController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('user', 'admin')")
     @Operation(summary = "List all candidates")
     @ApiResponse(responseCode = "200", description = "List of candidates")
     public List<CandidateResponse> findAll() {
@@ -37,6 +39,7 @@ public class CandidateController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('user', 'admin')")
     @Operation(summary = "Get a candidate by id")
     @ApiResponse(responseCode = "200", description = "Candidate found")
     @ApiResponse(responseCode = "404", description = "Candidate not found",
@@ -46,6 +49,7 @@ public class CandidateController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('admin')")
     @Operation(summary = "Create a candidate", description = "The address is optional and is created together with the candidate.")
     @ApiResponse(responseCode = "201", description = "Candidate created")
     @ApiResponse(responseCode = "400", description = "Invalid input",
@@ -60,6 +64,7 @@ public class CandidateController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('admin')")
     @Operation(summary = "Update a candidate",
             description = "Updates the candidate's fields. If an address is given, it updates the current address or creates one.")
     @ApiResponse(responseCode = "200", description = "Candidate updated")
@@ -75,6 +80,7 @@ public class CandidateController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('admin')")
     @Operation(summary = "Delete a candidate", description = "Also deletes the candidate's address.")
     @ApiResponse(responseCode = "204", description = "Candidate deleted")
     @ApiResponse(responseCode = "404", description = "Candidate not found",
@@ -85,6 +91,7 @@ public class CandidateController {
     }
 
     @PutMapping("/{id}/address/{addressId}")
+    @PreAuthorize("hasRole('admin')")
     @Operation(summary = "Assign an existing address to a candidate")
     @ApiResponse(responseCode = "200", description = "Address assigned")
     @ApiResponse(responseCode = "404", description = "Candidate or address not found",
@@ -97,6 +104,7 @@ public class CandidateController {
     }
 
     @DeleteMapping("/{id}/address")
+    @PreAuthorize("hasRole('admin')")
     @Operation(summary = "Unlink the candidate's address", description = "The address itself is kept.")
     @ApiResponse(responseCode = "200", description = "Address unlinked")
     @ApiResponse(responseCode = "404", description = "Candidate not found",

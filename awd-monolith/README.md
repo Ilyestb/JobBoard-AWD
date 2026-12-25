@@ -119,6 +119,32 @@ mvn spring-boot:run
 - Eureka enregistre le monolithe sous `AWD-MONOLITH` sur http://localhost:8761.
 - Actuator : [santé](http://localhost:8080/actuator/health), [informations](http://localhost:8080/actuator/info), [métriques](http://localhost:8080/actuator/metrics) et [loggers](http://localhost:8080/actuator/loggers).
 
+### Sécurité Keycloak
+
+Les routes API exigent un JWT valide émis par Keycloak. Swagger, OpenAPI et les
+endpoints Actuator `health`/`info` restent accessibles sans authentification;
+les endpoints `metrics`/`loggers` exigent un JWT. Les détails du health check
+ne sont affichés qu'aux utilisateurs authentifiés. Les opérations de lecture
+des candidats sont autorisées aux rôles client `user` et `admin`; les écritures
+candidat et d'adresses exigent `admin`. Les rôles sont lus dans
+`resource_access.gateway.roles`.
+
+Par défaut, l'issuer est
+`http://localhost:8089/realms/JobBoardKeycloack` et le client est `gateway`.
+Dans le terminal PowerShell utilisé pour lancer l'application, définir (si
+nécessaire) :
+
+```powershell
+$env:KEYCLOAK_ISSUER_URI = "http://localhost:8089/realms/JobBoardKeycloack"
+$env:KEYCLOAK_CLIENT_ID = "gateway"
+mvn spring-boot:run
+```
+
+Keycloak doit être démarré et les rôles `user` et `admin` créés pour le client
+`gateway`. Les accès sans jeton valide retournent `401`; un jeton valide sans
+le rôle requis retourne `403`. L'API est aussi protégée lorsqu'elle est appelée
+directement sur le port 8080, sans passer par la Gateway.
+
 L'endpoint de santé comprend le contrôle de connexion à la base (`db`) et le contrôle personnalisé `jobBoardSchema`, qui vérifie la présence des cinq tables attendues. Pour observer les requêtes HTTP, appeler plusieurs routes REST puis consulter `/actuator/metrics/http.server.requests`; le filtre HTTP 200 s'utilise avec `?tag=status:200`.
 
 Pour changer le niveau de journalisation sans redémarrer, envoyer `POST /actuator/loggers/com.awd.monolith` avec le corps JSON `{"configuredLevel":"DEBUG"}`. Pour revenir au niveau hérité, envoyer `{"configuredLevel":null}`.
@@ -131,7 +157,7 @@ mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=8091"
 
 Les services de ce dossier restent un monolithe enregistré sous un seul nom Eureka ; cette configuration ne les sépare pas en CANDIDAT, JOB et CANDIDATURE.
 
-Les endpoints Actuator `health`, `info`, `metrics` et `loggers` sont exposés pour cet atelier. Ne pas exposer l'application telle quelle sur un réseau non fiable ou en production : sécuriser les endpoints et limiter leurs détails.
+Les endpoints Actuator `health`, `info`, `metrics` et `loggers` sont exposés pour cet atelier. En production, limiter les endpoints exposés et les détails de santé selon le besoin.
 
 Dans Swagger UI, la liste déroulante **« Select a definition »** (en haut à droite) permet d'afficher
 toute l'API (`0-all`) ou un seul module (`1-candidat`, `2-job`, `3-candidature`) : ce sont les futurs microservices.
