@@ -61,6 +61,65 @@ Une **candidature** (`application`) fait le lien entre un **candidat** et un **j
 
 ## ▶️ Démarrage
 
+### Dockeriser l'application
+
+Le projet actuel regroupe les domaines candidat, job et candidature dans un seul monolithe.
+Depuis le dossier `awd-monolith`, construire l'image (Maven et les tests sont exécutés pendant
+la construction) :
+
+```powershell
+docker build -t awd-monolith:1.0 .
+```
+
+MySQL et RabbitMQ doivent être accessibles depuis le conteneur. Par exemple, pour réutiliser
+les services démarrés sur Windows, lancer l'image ainsi :
+
+```powershell
+docker run --name awd-monolith -p 8083:8080 `
+  -e 'SPRING_DATASOURCE_URL=jdbc:mysql://host.docker.internal:3306/awd_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC' `
+  -e SPRING_DATASOURCE_USERNAME=root `
+  -e SPRING_DATASOURCE_PASSWORD= `
+  -e SPRING_RABBITMQ_HOST=host.docker.internal `
+  -e EUREKA_CLIENT_ENABLED=false `
+  awd-monolith:1.0
+```
+
+Vérifier le démarrage avec `http://localhost:8083/actuator/health` ou ouvrir Swagger à
+`http://localhost:8083/swagger-ui/index.html`. L'API candidats de ce projet est
+`/api/candidates` (et non `/candidats`) et requiert un JWT Keycloak valide. Pour arrêter
+le conteneur : `docker stop awd-monolith`, puis `docker rm awd-monolith`.
+
+### Lancer toute l'architecture avec Docker Compose
+
+Depuis la racine du dépôt, lancer Eureka, MySQL, RabbitMQ, Keycloak, le monolithe et la Gateway :
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Le SQL d'initialisation est exécuté au premier démarrage de MySQL et le realm
+`JobBoardKeycloack` (client `gateway`, rôles `user` et `admin`) est importé automatiquement.
+Pour attribuer un rôle, créer un utilisateur dans l'interface d'administration Keycloak.
+Les pages sont disponibles
+sur [Eureka](http://localhost:8761), [Keycloak](http://localhost:8089), [Swagger via la Gateway](http://localhost:9999/swagger-ui.html)
+et le [health check](http://localhost:8084/actuator/health). Les ports hôtes MySQL, RabbitMQ et
+du monolithe sont configurables dans les variables `MYSQL_PORT`, `RABBITMQ_PORT` et `MONOLITH_PORT`
+(par défaut `3307`, `5673` et `8084` pour éviter les ports déjà utilisés sur la machine). Le compte admin Keycloak local est
+`admin` / `admin-dev-only` par défaut. Ces identifiants sont réservés au développement local.
+
+Suivre les journaux avec `docker compose logs -f`, puis arrêter les services avec
+`docker compose down`. Pour supprimer également les données persistantes MySQL et Keycloak,
+utiliser `docker compose down -v`.
+
+Pour publier sur Docker Hub, remplacer `VOTRE_UTILISATEUR` par votre identifiant :
+
+```powershell
+docker login
+docker tag awd-monolith:1.0 VOTRE_UTILISATEUR/awd-monolith:1.0
+docker push VOTRE_UTILISATEUR/awd-monolith:1.0
+```
+
 ### 1. Créer la base de données
 MySQL doit tourner sur `localhost:3306` (utilisateur `root`, mot de passe vide par défaut).
 

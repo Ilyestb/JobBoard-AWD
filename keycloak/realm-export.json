@@ -1,0 +1,53 @@
+{
+  "realm": "JobBoardKeycloack",
+  "enabled": true,
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "gateway",
+      "name": "JobBoard Gateway",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:9999/*",
+        "http://localhost:8084/*"
+      ],
+      "webOrigins": [
+        "http://localhost:9999",
+        "http://localhost:8084"
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ]
+    }
+  ],
+  "roles": {
+    "client": {
+      "gateway": [
+        {
+          "name": "user",
+          "description": "Lecture des ressources autorisées"
+        },
+        {
+          "name": "admin",
+          "description": "Gestion complète des ressources"
+        }
+      ]
+    }
+  }
+}

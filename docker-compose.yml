@@ -1,0 +1,122 @@
+services:
+  eureka-server:
+    build:
+      context: ./eureka-server
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx192m
+    ports:
+      - "${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/ >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: awd_db
+      MYSQL_USER: awd
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-awd-db-dev-only}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-awd-root-dev-only}
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./awd-monolith/database/awd_db.sql:/docker-entrypoint-initdb.d/1-awd_db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-awd}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-awd-rabbit-dev-only}
+    ports:
+      - "${RABBITMQ_PORT:-5673}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15673}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3
+    command: ["start-dev", "--http-port=8080", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-dev-only}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8089}
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_APPEND: -Xms64m -Xmx384m
+    ports:
+      - "${KEYCLOAK_PORT:-8089}:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/JobBoardKeycloack-realm.json:ro
+
+  awd-monolith:
+    build:
+      context: ./awd-monolith
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx320m
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/awd_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: awd
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-awd-db-dev-only}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-awd}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-awd-rabbit-dev-only}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8089}/realms/JobBoardKeycloack
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/JobBoardKeycloack/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: gateway
+      AWD_API_SERVER_URL: http://localhost:${MONOLITH_PORT:-8084}
+    ports:
+      - "${MONOLITH_PORT:-8084}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      awd-monolith:
+        condition: service_healthy
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx192m
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8089}/realms/JobBoardKeycloack
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/JobBoardKeycloack/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: gateway
+    ports:
+      - "${GATEWAY_PORT:-9999}:8085"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8085/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  mysql_data:
+  keycloak_data:
